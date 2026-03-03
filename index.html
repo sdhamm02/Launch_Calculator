@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROCKET ALTITUDE TRACKER</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060b14;
+    --panel: #0a1628;
+    --border: #1a3a5c;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --green: #39ff14;
+    --text: #c8dff0;
+    --dim: #4a6a8a;
+    --glow: 0 0 20px rgba(0,229,255,0.4);
+    --glow-green: 0 0 20px rgba(57,255,20,0.5);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(0,60,120,0.3) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(255,107,53,0.1) 0%, transparent 60%);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  header {
+    text-align: center;
+    padding: 2rem 1rem 1rem;
+  }
+
+  .mission-badge {
+    display: inline-block;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--accent2);
+    background: rgba(255,107,53,0.1);
+    border: 1px solid var(--accent2);
+    padding: 0.3rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.5rem, 4vw, 3rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #fff;
+    text-shadow: var(--glow), 0 0 60px rgba(0,229,255,0.2);
+    line-height: 1.1;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    font-size: 0.75rem;
+    color: var(--dim);
+    letter-spacing: 0.2em;
+    margin-top: 0.5rem;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-width: 1100px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+  }
+
+  @media (max-width: 700px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .panel.orange::before {
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+  }
+
+  .panel.full-width {
+    grid-column: 1 / -1;
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel.orange .panel-title { color: var(--accent2); }
+
+  .field { margin-bottom: 1.2rem; }
+
+  label {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--dim);
+    margin-bottom: 0.4rem;
+    text-transform: uppercase;
+  }
+
+  input[type="number"], input[type="text"] {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    padding: 0.6rem 0.8rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,229,255,0.2);
+  }
+
+  .unit-hint {
+    font-size: 0.6rem;
+    color: var(--dim);
+    margin-top: 0.2rem;
+    letter-spacing: 0.1em;
+  }
+
+  .angle-display {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+
+  canvas#angleArc {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .angle-readout {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--accent2);
+    text-shadow: 0 0 20px rgba(255,107,53,0.5);
+    line-height: 1;
+  }
+
+  .angle-readout span { font-size: 1rem; color: var(--dim); }
+
+  .calc-btn {
+    width: 100%;
+    padding: 1rem;
+    background: transparent;
+    border: 2px solid var(--green);
+    color: var(--green);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 0.5rem;
+    box-shadow: 0 0 10px rgba(57,255,20,0.2);
+  }
+
+  .calc-btn:hover {
+    background: rgba(57,255,20,0.1);
+    box-shadow: var(--glow-green);
+    transform: translateY(-1px);
+  }
+
+  .calc-btn:active { transform: translateY(0); }
+
+  .clear-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    background: none;
+    border: 1px solid var(--border);
+    padding: 0.3rem 0.8rem;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .clear-btn:hover { color: var(--accent2); border-color: var(--accent2); }
+
+  .result-block {
+    margin-bottom: 1rem;
+    padding: 0.8rem;
+    background: rgba(0,0,0,0.3);
+    border-left: 3px solid var(--accent);
+  }
+
+  .result-block.primary {
+    border-left-color: var(--green);
+    background: rgba(57,255,20,0.05);
+  }
+
+  .result-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .result-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .result-value.highlight {
+    color: var(--green);
+    text-shadow: var(--glow-green);
+    font-size: 2.4rem;
+  }
+
+  .result-unit {
+    font-size: 0.8rem;
+    color: var(--dim);
+    margin-left: 0.3rem;
+  }
+
+  .viz-container {
+    position: relative;
+    margin-top: 1rem;
+    height: 200px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  canvas#rocketViz { width: 100%; height: 100%; }
+
+  /* ── Flight Table ── */
+  .flight-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+  }
+
+  .flight-table thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .flight-table th {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-align: left;
+    padding: 0.5rem 0.8rem 0.6rem;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .flight-table td {
+    padding: 0.7rem 0.8rem;
+    vertical-align: middle;
+    border-bottom: 1px solid rgba(26,58,92,0.4);
+    color: var(--text);
+  }
+
+  .flight-table tr:hover td { background: rgba(0,229,255,0.02); }
+
+  .flight-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+
+  .altitude-cell {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  /* Inline note cell */
+  .note-cell { min-width: 200px; vertical-align: middle; }
+
+  .note-saved-text {
+    font-size: 0.7rem;
+    color: var(--text);
+    line-height: 1.5;
+    margin-bottom: 0.4rem;
+    white-space: pre-wrap;
+    border-left: 2px solid var(--accent);
+    padding-left: 0.5rem;
+  }
+
+  .note-input-wrap {
+    display: flex;
+    gap: 0.4rem;
+    align-items: stretch;
+  }
+
+  .note-input-wrap textarea {
+    flex: 1;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.4rem 0.5rem;
+    outline: none;
+    resize: none;
+    height: 52px;
+    border-radius: 2px;
+    line-height: 1.4;
+    transition: border-color 0.2s;
+  }
+
+  .note-input-wrap textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(0,229,255,0.15);
+  }
+
+  .note-save-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+    padding: 0 0.6rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .note-save-btn:hover {
+    background: rgba(0,229,255,0.1);
+    box-shadow: 0 0 8px rgba(0,229,255,0.2);
+  }
+
+  .empty-log {
+    text-align: center;
+    color: var(--dim);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 2.5rem;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .new-row td { animation: fadeIn 0.35s ease; }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--dim);
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="mission-badge">⬡ Mission Control — Compressed Air Rocket Analysis ⬡</div>
+  <h1>ROCKET <span>ALTITUDE</span> TRACKER</h1>
+  <p class="subtitle">// Trigonometric Flight Analysis // Observer Distance: Variable //</p>
+</header>
+
+<div class="main-grid">
+
+  <!-- Input Panel -->
+  <div class="panel orange">
+    <div class="panel-title">FLIGHT DATA INPUT</div>
+
+    <div class="field">
+      <label>Observer Distance from Pad</label>
+      <input type="number" id="distance" value="90" min="1" step="1">
+      <div class="unit-hint">feet &nbsp;|&nbsp; default: 90 ft (30 yards)</div>
+    </div>
+
+    <div class="field">
+      <label>Peak Angle of Elevation</label>
+      <input type="number" id="angle" value="" min="1" max="89" step="0.5" placeholder="e.g. 72">
+      <div class="unit-hint">degrees from horizontal</div>
+    </div>
+
+    <div class="angle-display">
+      <canvas id="angleArc" width="110" height="110"></canvas>
+      <div>
+        <div style="font-size:0.6rem;color:var(--dim);letter-spacing:0.2em;margin-bottom:0.3rem;">ANGLE</div>
+        <div class="angle-readout" id="angleBig">--<span>°</span></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Rocket Model / Name (optional)</label>
+      <input type="text" id="rocketName" placeholder="e.g. Alpha-7">
+    </div>
+
+    <div class="field">
+      <label>Launch Pressure (optional)</label>
+      <input type="number" id="pressure" placeholder="e.g. 60" min="0" max="200" step="5">
+      <div class="unit-hint">PSI — compressed air launch pressure</div>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">⬆ CALCULATE ALTITUDE ⬆</button>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="panel">
+    <div class="panel-title">ALTITUDE ANALYSIS</div>
+
+    <div class="result-block primary">
+      <div class="result-label">⬛ Peak Altitude Achieved</div>
+      <div class="result-value highlight" id="altitudeFt">---<span class="result-unit">ft</span></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem;">
+      <div class="result-block">
+        <div class="result-label">Altitude (meters)</div>
+        <div class="result-value" id="altitudeM" style="font-size:1.2rem;">---<span class="result-unit">m</span></div>
+      </div>
+      <div class="result-block">
+        <div class="result-label">Tangent Value</div>
+        <div class="result-value" id="tanVal" style="font-size:1.2rem;">---</div>
+      </div>
+      <div class="result-block">
+        <div class="result-label">Observer Dist.</div>
+        <div class="result-value" id="distDisplay" style="font-size:1.2rem;">---<span class="result-unit">ft</span></div>
+      </div>
+      <div class="result-block">
+        <div class="result-label">Slant Range</div>
+        <div class="result-value" id="slantRange" style="font-size:1.2rem;">---<span class="result-unit">ft</span></div>
+      </div>
+    </div>
+
+    <div class="viz-container">
+      <canvas id="rocketViz"></canvas>
+    </div>
+
+    <div style="font-size:0.6rem;color:var(--dim);margin-top:0.8rem;line-height:1.8;letter-spacing:0.05em;" id="formula-display">
+      FORMULA: altitude = distance × tan(angle°)<br>
+      Awaiting input data...
+    </div>
+  </div>
+
+  <!-- Flight Record — full width -->
+  <div class="panel full-width">
+    <div class="panel-title">
+      FLIGHT RECORD
+      <button class="clear-btn" onclick="clearLog()">CLEAR LOG</button>
+    </div>
+    <div id="logContainer">
+      <div class="empty-log">// No flights recorded yet. Launch and calculate to begin logging. //</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  altitude = d × tan(θ) &nbsp;|&nbsp; Compressed Air Rocket Analysis &nbsp;|&nbsp; Observer @ ground level
+</footer>
+
+<script>
+// ── Calculation Engine ──────────────────────────────────────────────────────
+
+function calcAltitude(distanceFt, angleDeg) {
+  const rad = angleDeg * Math.PI / 180;
+  const tan = Math.tan(rad);
+  return {
+    altitudeFt:  (distanceFt * tan).toFixed(1),
+    altitudeM:   (distanceFt * tan * 0.3048).toFixed(1),
+    tanVal:      tan.toFixed(4),
+    slantRange:  (distanceFt / Math.cos(rad)).toFixed(1),
+    angleDeg,
+    distanceFt
+  };
+}
+
+function classify(alt) {
+  if (alt < 100) return { label: 'LOW',     color: '#ff6b35' };
+  if (alt < 300) return { label: 'MID',     color: '#00e5ff' };
+  if (alt < 600) return { label: 'HIGH',    color: '#39ff14' };
+  return               { label: 'EXTREME', color: '#ff00aa' };
+}
+
+// ── Drawing ─────────────────────────────────────────────────────────────────
+
+function drawAngleArc(deg) {
+  const c = document.getElementById('angleArc');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const ox = 15, oy = c.height - 15, r = 80;
+  const rad = deg * Math.PI / 180;
+
+  ctx.beginPath(); ctx.strokeStyle='#1a3a5c'; ctx.lineWidth=1;
+  ctx.moveTo(ox,oy); ctx.lineTo(c.width-5,oy); ctx.stroke();
+
+  ctx.beginPath(); ctx.strokeStyle='rgba(255,107,53,0.3)'; ctx.lineWidth=12;
+  ctx.arc(ox,oy,r,-rad,0); ctx.stroke();
+
+  ctx.beginPath(); ctx.strokeStyle='#ff6b35'; ctx.lineWidth=2;
+  ctx.arc(ox,oy,r,-rad,0); ctx.stroke();
+
+  ctx.beginPath(); ctx.strokeStyle='#ff6b35'; ctx.lineWidth=2;
+  ctx.moveTo(ox,oy);
+  ctx.lineTo(ox + Math.cos(-rad)*(c.width-20), oy + Math.sin(-rad)*(c.width-20));
+  ctx.stroke();
+
+  ctx.fillStyle='#ff6b35'; ctx.font='11px Share Tech Mono';
+  const mid = -rad/2;
+  ctx.fillText(deg+'°', ox+Math.cos(mid)*30, oy+Math.sin(mid)*30);
+}
+
+function drawViz(data) {
+  const c = document.getElementById('rocketViz');
+  const ctx = c.getContext('2d');
+  c.width = c.offsetWidth; c.height = c.offsetHeight;
+  const W = c.width, H = c.height;
+  ctx.clearRect(0,0,W,H);
+
+  for (let i=0;i<40;i++) {
+    ctx.fillStyle=`rgba(200,220,255,${Math.random()*0.5+0.1})`;
+    ctx.fillRect(Math.random()*W, Math.random()*H*0.7, 1, 1);
+  }
+
+  const padX=60, padY=H-25, obsX=W-40;
+  const alt=parseFloat(data.altitudeFt), dist=parseFloat(data.distanceFt);
+  const scale = Math.min(H*0.75/alt, W*0.6/dist);
+  const rY = padY - alt*scale;
+
+  ctx.beginPath(); ctx.strokeStyle='#1a3a5c'; ctx.lineWidth=1;
+  ctx.moveTo(0,padY); ctx.lineTo(W,padY); ctx.stroke();
+
+  ctx.setLineDash([4,4]); ctx.beginPath(); ctx.strokeStyle='rgba(26,58,92,0.8)';
+  ctx.moveTo(padX,padY); ctx.lineTo(obsX,padY); ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.setLineDash([3,3]); ctx.beginPath(); ctx.strokeStyle='rgba(57,255,20,0.3)';
+  ctx.moveTo(padX,padY); ctx.lineTo(padX,rY); ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.beginPath(); ctx.strokeStyle='rgba(0,229,255,0.4)';
+  ctx.moveTo(obsX,padY); ctx.lineTo(padX,rY); ctx.stroke();
+
+  const ar=parseFloat(data.angleDeg)*Math.PI/180;
+  ctx.beginPath(); ctx.strokeStyle='#ff6b35'; ctx.lineWidth=1.5;
+  ctx.arc(obsX,padY,20,-Math.PI-ar,-Math.PI); ctx.stroke();
+
+  ctx.fillStyle='#ff6b35'; ctx.fillRect(padX-6,padY,12,4);
+
+  ctx.save(); ctx.translate(padX,rY);
+  ctx.fillStyle='#fff'; ctx.beginPath();
+  ctx.moveTo(0,-10); ctx.lineTo(4,5); ctx.lineTo(0,2); ctx.lineTo(-4,5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ff6b35'; ctx.beginPath();
+  ctx.moveTo(-4,5); ctx.lineTo(-6,10); ctx.lineTo(0,7); ctx.lineTo(6,10); ctx.lineTo(4,5); ctx.closePath(); ctx.fill();
+  const g=ctx.createRadialGradient(0,0,0,0,0,15);
+  g.addColorStop(0,'rgba(57,255,20,0.4)'); g.addColorStop(1,'transparent');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,15,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle='#00e5ff'; ctx.beginPath(); ctx.arc(obsX,padY-4,4,0,Math.PI*2); ctx.fill();
+
+  ctx.font='9px Share Tech Mono';
+  ctx.fillStyle='#4a6a8a'; ctx.fillText(`${data.distanceFt} ft`,(padX+obsX)/2-15,padY+15);
+  ctx.fillStyle='#39ff14'; ctx.fillText(`${data.altitudeFt} ft`,padX+5,(padY+rY)/2);
+  ctx.fillStyle='#ff6b35'; ctx.fillText('PAD',padX-8,padY+15);
+  ctx.fillStyle='#00e5ff'; ctx.fillText('YOU',obsX-8,padY+15);
+}
+
+function showResults(data) {
+  document.getElementById('altitudeFt').innerHTML = `${data.altitudeFt}<span class="result-unit">ft</span>`;
+  document.getElementById('altitudeM').innerHTML  = `${data.altitudeM}<span class="result-unit">m</span>`;
+  document.getElementById('tanVal').textContent   = data.tanVal;
+  document.getElementById('distDisplay').innerHTML= `${data.distanceFt}<span class="result-unit">ft</span>`;
+  document.getElementById('slantRange').innerHTML = `${data.slantRange}<span class="result-unit">ft</span>`;
+  document.getElementById('formula-display').innerHTML =
+    `FORMULA: altitude = d × tan(θ)<br>` +
+    `= ${data.distanceFt} ft × tan(${data.angleDeg}°)<br>` +
+    `= ${data.distanceFt} × ${data.tanVal}<br>` +
+    `= <strong style="color:var(--green)">${data.altitudeFt} ft</strong>`;
+}
+
+// ── Flight Log ───────────────────────────────────────────────────────────────
+
+let flights = [];
+let flightCount = 0;
+
+function calculate() {
+  const distanceFt = parseFloat(document.getElementById('distance').value);
+  const angleDeg   = parseFloat(document.getElementById('angle').value);
+
+  if (isNaN(angleDeg) || angleDeg <= 0 || angleDeg >= 90) {
+    alert('Please enter an angle between 1° and 89°'); return;
+  }
+  if (isNaN(distanceFt) || distanceFt <= 0) {
+    alert('Please enter a valid observer distance'); return;
+  }
+
+  drawAngleArc(angleDeg);
+  const data = calcAltitude(distanceFt, angleDeg);
+  showResults(data);
+  drawViz(data);
+
+  flightCount++;
+  flights.push({
+    id:         flightCount,
+    name:       document.getElementById('rocketName').value.trim() || '—',
+    pressure:   document.getElementById('pressure').value ? document.getElementById('pressure').value + ' PSI' : '—',
+    angleDeg:   data.angleDeg,
+    distanceFt: data.distanceFt,
+    altitudeFt: data.altitudeFt,
+    altitudeM:  data.altitudeM,
+    time:       new Date().toLocaleTimeString(),
+    note:       ''
+  });
+
+  renderLog();
+}
+
+// Called when student clicks SAVE on a specific row
+function saveNote(id) {
+  const ta = document.getElementById('note-ta-' + id);
+  if (!ta) return;
+  const txt = ta.value.trim();
+
+  // Update the data store
+  const flight = flights.find(f => f.id === id);
+  if (flight) flight.note = txt;
+
+  // Update just the saved-text display — no full re-render
+  const savedDiv = document.getElementById('note-saved-' + id);
+  if (savedDiv) {
+    savedDiv.textContent = txt;
+    savedDiv.style.display = txt ? 'block' : 'none';
+  }
+
+  // Flash the button green briefly
+  const btn = document.getElementById('note-btn-' + id);
+  if (btn) {
+    btn.textContent = '✓ OK';
+    btn.style.borderColor = 'var(--green)';
+    btn.style.color = 'var(--green)';
+    setTimeout(() => {
+      btn.textContent = 'SAVE';
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    }, 1500);
+  }
+}
+
+function renderLog() {
+  const container = document.getElementById('logContainer');
+
+  if (flights.length === 0) {
+    container.innerHTML = '<div class="empty-log">// No flights recorded yet. Launch and calculate to begin logging. //</div>';
+    return;
+  }
+
+  let html = `
+    <table class="flight-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Time</th>
+          <th>Rocket</th>
+          <th>Pressure</th>
+          <th>Angle</th>
+          <th>Distance</th>
+          <th>Altitude (ft)</th>
+          <th>Altitude (m)</th>
+          <th>Flight Notes</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  [...flights].reverse().forEach(f => {
+    const cls = classify(parseFloat(f.altitudeFt));
+    html += `
+      <tr class="new-row">
+        <td class="flight-num">${f.id}</td>
+        <td style="color:var(--dim);font-size:0.7rem;white-space:nowrap;">${f.time}</td>
+        <td>${f.name}</td>
+        <td style="white-space:nowrap;">${f.pressure}</td>
+        <td>${f.angleDeg}°</td>
+        <td style="white-space:nowrap;">${f.distanceFt} ft</td>
+        <td class="altitude-cell" style="color:${cls.color};">${f.altitudeFt} ft</td>
+        <td style="color:var(--dim);">${f.altitudeM} m</td>
+        <td class="note-cell">
+          <div id="note-saved-${f.id}" class="note-saved-text" style="display:${f.note ? 'block' : 'none'};">${f.note}</div>
+          <div class="note-input-wrap">
+            <textarea id="note-ta-${f.id}" placeholder="Add observation for this flight…">${f.note}</textarea>
+            <button id="note-btn-${f.id}" class="note-save-btn" onclick="saveNote(${f.id})">SAVE</button>
+          </div>
+        </td>
+      </tr>`;
+  });
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+}
+
+function clearLog() {
+  if (flights.length === 0) return;
+  if (!confirm('Clear all flight records?')) return;
+  flights = [];
+  flightCount = 0;
+  renderLog();
+}
+
+// Live angle arc update
+document.getElementById('angle').addEventListener('input', function () {
+  const v = parseFloat(this.value);
+  document.getElementById('angleBig').innerHTML = (isNaN(v) ? '--' : v) + '<span>°</span>';
+  if (!isNaN(v) && v > 0 && v < 90) drawAngleArc(v);
+});
+
+drawAngleArc(0);
+</script>
+</body>
+</html>
